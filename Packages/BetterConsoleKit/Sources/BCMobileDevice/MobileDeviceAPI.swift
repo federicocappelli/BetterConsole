@@ -31,7 +31,9 @@ final class MobileDeviceAPI: Sendable {
     typealias CopyValueFn = @convention(c) (Raw, UnsafeRawPointer?, UnsafeRawPointer?) -> UnsafeRawPointer?
     typealias StartServiceFn = @convention(c) (Raw, UnsafeRawPointer, UnsafeRawPointer?, UnsafeMutablePointer<Raw?>) -> Int32
     typealias SendMessageFn = @convention(c) (Raw, UnsafeRawPointer, Int) -> Int32
-    typealias ReceiveFn = @convention(c) (Raw, Raw, Int) -> Int
+    /// Returns a C `int`: only the low 32 bits of the result register are set, so a wider
+    /// Swift type would read -1 as 4,294,967,295 (the crash of 2026-11-26).
+    typealias ReceiveFn = @convention(c) (Raw, Raw, Int) -> Int32
     typealias ConnectionIntFn = @convention(c) (Raw) -> Int32
     typealias ErrorTextFn = @convention(c) (Int32) -> UnsafeRawPointer?
 

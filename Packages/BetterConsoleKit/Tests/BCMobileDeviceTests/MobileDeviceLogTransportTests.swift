@@ -744,7 +744,7 @@ struct ReceiveTimingTests {
         let slept = Mutex<[Duration]>([])
         let clock = Mutex(Duration.zero)
         let result = MobileDeviceConnection.receive(
-            timeout: .seconds(1), now: { clock.withLock { $0 } },
+            timeout: .seconds(1), capacity: 64, now: { clock.withLock { $0 } },
             read: { (-1, EAGAIN) },
             sleep: { d in slept.withLock { $0.append(d) } })
         #expect(result == .timedOut)
@@ -755,7 +755,7 @@ struct ReceiveTimingTests {
         let slept = Mutex<[Duration]>([])
         let clock = Mutex(Duration.zero)
         let result = MobileDeviceConnection.receive(
-            timeout: .seconds(1), now: { clock.withLock { $0 } },
+            timeout: .seconds(1), capacity: 64, now: { clock.withLock { $0 } },
             read: { clock.withLock { $0 = .milliseconds(1000) }; return (-1, EAGAIN) },
             sleep: { d in slept.withLock { $0.append(d) } })
         #expect(result == .timedOut)
@@ -766,7 +766,7 @@ struct ReceiveTimingTests {
         let slept = Mutex<[Duration]>([])
         let clock = Mutex(Duration.zero)
         _ = MobileDeviceConnection.receive(
-            timeout: .seconds(1), now: { clock.withLock { $0 } },
+            timeout: .seconds(1), capacity: 64, now: { clock.withLock { $0 } },
             read: { clock.withLock { $0 = .milliseconds(20) }; return (-1, EWOULDBLOCK) },
             sleep: { d in slept.withLock { $0.append(d) } })
         #expect(slept.withLock { $0 } == [.milliseconds(980)])
@@ -774,12 +774,25 @@ struct ReceiveTimingTests {
 
     @Test func otherOutcomes() {
         let zero = { Duration.zero }
-        #expect(MobileDeviceConnection.receive(timeout: .seconds(1), now: zero, read: { (12, 0) }, sleep: { _ in }) == .bytes(12))
-        #expect(MobileDeviceConnection.receive(timeout: .seconds(1), now: zero, read: { (0, 0) }, sleep: { _ in }) == .closed)
+        #expect(MobileDeviceConnection.receive(timeout: .seconds(1), capacity: 64, now: zero, read: { (12, 0) }, sleep: { _ in }) == .bytes(12))
+        #expect(MobileDeviceConnection.receive(timeout: .seconds(1), capacity: 64, now: zero, read: { (0, 0) }, sleep: { _ in }) == .closed)
         // TLS failure without errno, at once: a dead connection, not a timeout.
-        #expect(MobileDeviceConnection.receive(timeout: .seconds(1), now: zero, read: { (-1, 0) }, sleep: { _ in })
+        #expect(MobileDeviceConnection.receive(timeout: .seconds(1), capacity: 64, now: zero, read: { (-1, 0) }, sleep: { _ in })
             == .failed("connection lost"))
-        #expect(MobileDeviceConnection.receive(timeout: .seconds(1), now: zero, read: { (-1, ECONNRESET) }, sleep: { _ in })
+        #expect(MobileDeviceConnection.receive(timeout: .seconds(1), capacity: 64, now: zero, read: { (-1, ECONNRESET) }, sleep: { _ in })
             == .failed(String(cString: strerror(ECONNRESET))))
+    }
+
+    /// The crash of 2026-11-26: AMDServiceConnectionReceive returns a 32-bit int, so its -1
+    /// was once read as 4,294,967,295 bytes and copied out of a 64 KB buffer. A count larger
+    /// than the buffer is never passed on as bytes.
+    @Test func countLargerThanTheBufferIsAFailure() {
+        let zero = { Duration.zero }
+        #expect(MobileDeviceConnection.receive(timeout: .seconds(1), capacity: 64, now: zero, read: { (4_294_967_295, 0) }, sleep: { _ in })
+            == .failed("invalid read size"))
+        #expect(MobileDeviceConnection.receive(timeout: .seconds(1), capacity: 64, now: zero, read: { (65, 0) }, sleep: { _ in })
+            == .failed("invalid read size"))
+        #expect(MobileDeviceConnection.receive(timeout: .seconds(1), capacity: 64, now: zero, read: { (64, 0) }, sleep: { _ in })
+            == .bytes(64))
     }
 }

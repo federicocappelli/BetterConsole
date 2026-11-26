@@ -138,22 +138,26 @@ final class MobileDeviceConnection: OSTraceConnection {
         let start = clock.now
         return Self.receive(
             timeout: .seconds(MobileDeviceConnector.readTimeoutSeconds),
+            capacity: buffer.count,
             now: { clock.now - start },
             read: {
                 errno = 0
                 let count = api.serviceConnectionReceive(connection.pointer, buffer.baseAddress!, buffer.count)
-                return (count, errno)
+                return (Int(count), errno)
             },
             sleep: { Thread.sleep(forTimeInterval: Double($0.components.seconds) + Double($0.components.attoseconds) / 1e18) })
     }
 
     /// Interprets one raw read. `now` is the time since the read started. A "would block" that
     /// came back before the read timeout (a socket that is non-blocking, or a TLS layer that
-    /// returns early) waits out the rest of it, so the reader thread never spins.
+    /// returns early) waits out the rest of it, so the reader thread never spins. A count
+    /// larger than the `capacity`-byte buffer is a failure, never bytes to copy out of it.
     static func receive(
-        timeout: Duration, now: () -> Duration, read: () -> (count: Int, errno: Int32), sleep: (Duration) -> Void
+        timeout: Duration, capacity: Int, now: () -> Duration, read: () -> (count: Int, errno: Int32),
+        sleep: (Duration) -> Void
     ) -> ReceiveResult {
         let (count, error) = read()
+        if count > capacity { return .failed("invalid read size") }
         if count > 0 { return .bytes(count) }
         if count == 0 { return .closed }
         let elapsed = now()
