@@ -176,7 +176,11 @@ extension MCPTools {
         try BetterConsoleLogFormat.fileData(pieces).write(to: url, options: .atomic)
     }
 
+    /// Every line starting with "- `" holds one example the tests parse.
     static let predicateHelp = """
-        Predicates use BetterConsole's syntax (NSPredicate-like): `field == "value"`, `field CONTAINS "text"`, `field BEGINSWITH "x"`, combined with AND, OR, NOT and parentheses. Fields include process, subsystem, category, message, type, pid, thread, library. `filter == "Name"` matches what the saved filter "Name" matches. Examples: `process == "MyApp" AND type == error`; `subsystem BEGINSWITH "com.example" AND message CONTAINS[c] "timeout"`.
+        Predicates use the syntax of `log stream --predicate` (NSPredicate): comparisons joined with AND, OR, NOT and parentheses. Keys: process, subsystem, category, eventMessage (the message), messageType (default, info, debug, error, fault), processIdentifier, threadIdentifier, sender (library), processImagePath, senderImagePath, eventType, activityIdentifier. Operators: ==, !=, CONTAINS, BEGINSWITH, ENDSWITH, MATCHES (regex); add [c] for case-insensitive. `filter == "Name"` matches what the saved filter "Name" matches. Examples:
+        - `process == "MyApp" AND messageType == error`
+        - `subsystem BEGINSWITH "com.example" AND eventMessage CONTAINS[c] "timeout"`
+        - `(category == "network" OR category == "http") AND NOT eventMessage CONTAINS "heartbeat"`
         """
 }

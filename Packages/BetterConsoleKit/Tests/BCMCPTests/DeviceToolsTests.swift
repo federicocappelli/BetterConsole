@@ -14,14 +14,15 @@ final class ToolRig {
     let transport = FakeTransport()
     let discovery = FakeDiscovery()
     let registry: SessionRegistry
-    let library = FilterLibrary(storage: MemoryLibraryStorage())
+    let library: FilterLibrary
     let workspace: FilterWorkspace
     let exportDirectory: URL
     var selected: [String] = []
     private(set) var tools: MCPTools!
     private let runTask: Task<Void, Never>
 
-    init(filterWaitTimeout: Duration = .seconds(30)) {
+    init(filterWaitTimeout: Duration = .seconds(30), storage: MemoryLibraryStorage = MemoryLibraryStorage()) {
+        library = FilterLibrary(storage: storage)
         registry = SessionRegistry(
             discoveries: [discovery], transports: [transport], budget: MemoryBudget(),
             drainInterval: .milliseconds(5))
