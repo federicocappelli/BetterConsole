@@ -12,6 +12,7 @@ let package = Package(
         .library(name: "BCMobileDevice", targets: ["BCMobileDevice"]),
         .library(name: "BCFilter", targets: ["BCFilter"]),
         .library(name: "BCFiles", targets: ["BCFiles"]),
+        .library(name: "BCCrashReports", targets: ["BCCrashReports"]),
     ],
     targets: [
         .target(name: "BCModel"),
@@ -74,6 +75,12 @@ let package = Package(
             name: "BCFilesTests",
             dependencies: ["BCFiles", "BCModel", "BCTransport"],
             resources: [.copy("Fixtures")]
+        ),
+        // Crash reports (.ips): header parsing, folder scanning, alerts. UI-free.
+        .target(name: "BCCrashReports"),
+        .testTarget(
+            name: "BCCrashReportsTests",
+            dependencies: ["BCCrashReports"]
         ),
     ],
     swiftLanguageModes: [.v6]

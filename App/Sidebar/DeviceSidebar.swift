@@ -11,6 +11,10 @@ struct DeviceSidebar: View {
             section("This Mac", kind: .thisMac)
             section("Devices", kind: .physical)
             section("Simulators", kind: .simulator)
+            Section("Diagnostics") {
+                Label("Crash Reports", systemImage: "exclamationmark.triangle")
+                    .tag(CrashReportsView.sidebarID)
+            }
         }
         .listStyle(.sidebar)
     }

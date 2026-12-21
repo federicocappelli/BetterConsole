@@ -14,19 +14,20 @@ enum LogFileWindows {
     private static var controllers: [LogDevice.ID: LogFileWindowController] = [:]
     private static var cascadePoint = NSPoint.zero
 
-    /// File ▸ Open…: logs, plain text and JSON lines, several at once.
+    /// File ▸ Open…: logs, plain text, JSON lines and crash reports, several at once.
     static func showOpenPanel(environment: AppEnvironment) {
         let panel = NSOpenPanel()
         panel.title = "Open Logs"
         panel.prompt = "Open"
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
-        panel.allowedContentTypes = LogFileText.openableTypes
+        panel.allowedContentTypes = LogFileText.openableTypes + ReportFileWindows.openableTypes
         guard panel.runModal() == .OK else { return }
-        open(panel.urls, environment: environment)
+        OpenRouting.open(panel.urls, environment: environment)
     }
 
-    /// Opens each file in its own window, or brings its open window to the front.
+    /// Opens each file in its own window, or brings its open window to the front. Reports
+    /// (`.ips`, `.diag`) go through `OpenRouting` instead.
     static func open(_ urls: [URL], environment: AppEnvironment) {
         for url in urls where url.isFileURL {
             let transport = FileLogTransport(url: url)
@@ -81,14 +82,17 @@ final class RecentLogFiles {
 /// File ▸ Open… (⌘O) and File ▸ Open Recent.
 struct OpenLogCommands: View {
     let environment: AppEnvironment
+    @Environment(\.openWindow) private var openWindow
     private var recent: RecentLogFiles { .shared }
 
     var body: some View {
+        // Menu commands outlive every window: the AppDelegate reopens the main window with this.
+        let _ = environment.openWindow = openWindow
         Button("Open…") { LogFileWindows.showOpenPanel(environment: environment) }
             .keyboardShortcut("o")
         Menu("Open Recent") {
             ForEach(recent.urls, id: \.self) { url in
-                Button(url.lastPathComponent) { LogFileWindows.open([url], environment: environment) }
+                Button(url.lastPathComponent) { OpenRouting.open([url], environment: environment) }
             }
             if !recent.urls.isEmpty { Divider() }
             Button("Clear Menu") { recent.clear() }

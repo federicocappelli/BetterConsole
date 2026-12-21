@@ -1,4 +1,6 @@
 import Foundation
+import SwiftUI
+import BCCrashReports
 import BCFilter
 import BCMobileDevice
 import BCStore
@@ -12,16 +14,21 @@ final class AppEnvironment {
     let registry: SessionRegistry
     let library: FilterLibrary
     let workspace: FilterWorkspace
+    let crashReports: CrashReportsModel
+    /// SwiftUI's window opener, captured by the menu commands (always present) so AppKit code
+    /// can reopen the main window after it was closed.
+    var openWindow: OpenWindowAction?
     private var discoveryTask: Task<Void, Never>?
 
     init(
         budget: MemoryBudget, registry: SessionRegistry,
-        library: FilterLibrary, workspace: FilterWorkspace
+        library: FilterLibrary, workspace: FilterWorkspace, crashReports: CrashReportsModel
     ) {
         self.budget = budget
         self.registry = registry
         self.library = library
         self.workspace = workspace
+        self.crashReports = crashReports
         // Sessions start with their device's filter; workspace changes reach live sessions.
         connect(registry: registry, workspace: workspace)
         // An open filter editor counts its preview on the device's new session once the
@@ -31,8 +38,10 @@ final class AppEnvironment {
         }
     }
 
-    /// Starts device discovery for the app's lifetime. Idempotent.
+    /// Starts device discovery and crash report watching for the app's lifetime. Idempotent.
     func start() {
+        // Watching starts at launch, so crash alerts work whichever screen is showing.
+        crashReports.start()
         guard discoveryTask == nil else { return }
         let registry = self.registry
         discoveryTask = Task { await registry.run() }
@@ -124,7 +133,8 @@ final class AppEnvironment {
         let workspace = FilterWorkspace(
             library: library, persistence: UserDefaultsDeviceFilterPersistence())
         return AppEnvironment(
-            budget: budget, registry: registry, library: library, workspace: workspace)
+            budget: budget, registry: registry, library: library, workspace: workspace,
+            crashReports: CrashReportsModel())
     }
 
     /// `~/Library/Application Support/BetterConsole/`, created if missing.

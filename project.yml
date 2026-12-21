@@ -42,12 +42,24 @@ targets:
               - public.json
               - public.ndjson
               - app.betterconsole.jsonl
+          # Crash and diagnostic reports open in a report window (App/Files/OpenRouting.swift).
+          - CFBundleTypeName: Diagnostic Report
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.apple.ips
+              - app.betterconsole.diag
         UTImportedTypeDeclarations:
           - UTTypeIdentifier: app.betterconsole.jsonl
             UTTypeDescription: JSON Lines
             UTTypeConformsTo: [public.plain-text]
             UTTypeTagSpecification:
               public.filename-extension: [jsonl]
+          - UTTypeIdentifier: app.betterconsole.diag
+            UTTypeDescription: Diagnostic Report
+            UTTypeConformsTo: [public.plain-text]
+            UTTypeTagSpecification:
+              public.filename-extension: [diag]
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: app.betterconsole.builder-node
             UTTypeDescription: BetterConsole filter row
@@ -70,6 +82,8 @@ targets:
         product: BCFilter
       - package: BetterConsoleKit
         product: BCFiles
+      - package: BetterConsoleKit
+        product: BCCrashReports
     settings:
       base:
         PRODUCT_NAME: BetterConsole
@@ -96,10 +110,13 @@ targets:
       - path: App/LogView/LogColumns.swift
       - path: App/LogView/RowCopy.swift
       - path: App/Files/LogFileText.swift
+      - path: App/Files/OpenRouting.swift
       - path: App/Filter/Editor/EditorText.swift
       - path: App/Filter/Editor/EditorUndoRouting.swift
       - path: App/Filter/Editor/PredicateTextMapping.swift
       - path: App/Filter/Editor/BuilderDrag.swift
+      - path: App/CrashReports/CrashAlertSettings.swift
+      - path: App/CrashReports/CrashTableState.swift
     dependencies:
       - package: BetterConsoleKit
         product: BCModel
@@ -107,6 +124,8 @@ targets:
         product: BCFilter
       - package: BetterConsoleKit
         product: BCFiles
+      - package: BetterConsoleKit
+        product: BCCrashReports
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.betterconsole.BetterConsoleTests
