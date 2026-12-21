@@ -14,6 +14,9 @@ public final class MCPServerController {
     public private(set) var status: Status = .off
     @ObservationIgnored private let makeServer: @MainActor () -> MCPServer
     @ObservationIgnored private var running: (http: MCPHTTPServer, port: UInt16, token: String)?
+    /// The server whose start is under way, so a newer `apply` can stop it (or keep it when
+    /// the settings are the same).
+    @ObservationIgnored private var starting: (http: MCPHTTPServer, port: UInt16, token: String)?
     /// Bumped by every `apply`, so a start that finishes after a newer `apply` is undone.
     @ObservationIgnored private var generation = 0
 
@@ -24,19 +27,23 @@ public final class MCPServerController {
     /// Makes the server match the settings: stops it, starts it, or restarts it on a new port
     /// or token. Applying the settings it already runs with changes nothing.
     public func apply(enabled: Bool, port: UInt16, token: String) async {
-        if enabled, let r = running, r.port == port, r.token == token { return }
+        if enabled, let r = running ?? starting, r.port == port, r.token == token { return }
         generation += 1
         let mine = generation
         running?.http.stop()
+        starting?.http.stop()
         running = nil
+        starting = nil
         status = .off
         guard enabled else { return }
         let handler = MCPHTTPHandler(server: makeServer(), token: token, port: port)
         let http = MCPHTTPServer(port: port) { request in await handler.respond(to: request) }
+        starting = (http, port, token)
         do {
-            try await http.start()
+            try await Self.start(http, isCurrent: { [weak self] in self?.generation == mine })
         } catch {
             guard mine == generation else { return }
+            starting = nil
             status = .failed((error as? MCPHTTPServerError)?.description ?? error.localizedDescription)
             return
         }
@@ -44,7 +51,23 @@ public final class MCPServerController {
             http.stop()
             return
         }
+        starting = nil
         running = (http, port, token)
         status = .listening(port: port)
+    }
+
+    /// Starts `http`, retrying for up to a second while its port is still held by a listener
+    /// this controller just stopped (quick off/on, a port changed back).
+    private static func start(_ http: MCPHTTPServer, isCurrent: @MainActor () -> Bool) async throws {
+        var attempts = 0
+        while true {
+            do {
+                return try await http.start()
+            } catch MCPHTTPServerError.portInUse(let port) {
+                attempts += 1
+                guard attempts < 10, isCurrent() else { throw MCPHTTPServerError.portInUse(port) }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
     }
 }

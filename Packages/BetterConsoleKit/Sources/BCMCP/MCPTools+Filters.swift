@@ -84,7 +84,8 @@ extension MCPTools {
             ) { [self] args in
                 let id = try args.string("device")
                 _ = try session(id)
-                let expression = try parse(args.string("predicate"))
+                // Linking the filter the device is based on would loop.
+                let expression = try parse(args.string("predicate"), owner: workspace.state(for: id).basedOn)
                 guard workspace.setExpression(expression, for: id) else { throw Self.tooDeep }
                 onDeviceSelected(id)
                 return deviceJSON(id)

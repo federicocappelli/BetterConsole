@@ -177,6 +177,29 @@ extension JSONValue {
         #expect(await rig.json("count_matches", ["device": "local"])?["matched"] == .number(7))
     }
 
+    /// Review finding 2: links in a counted predicate are resolved.
+    @Test func countMatchesResolvesLinks() async {
+        let rig = ToolRig()
+        await rig.push([mac])
+        _ = rig.library.add(name: "X", expression: .condition(FilterCondition(field: .process, match: .is, value: "x")))
+        _ = await rig.stream((1...10).map { entry($0, process: $0 <= 3 ? "x" : "p") }, into: "local")
+        let counted = await rig.json("count_matches", ["device": "local", "predicate": #"filter == "X""#])
+        #expect(counted?["matched"] == .number(3))
+    }
+
+    /// Review finding 4: a cancelled call (server turned off) writes nothing.
+    @Test func cancelledSaveWritesNothing() async {
+        let rig = ToolRig()
+        await rig.push([mac])
+        let s = await rig.stream((1...2_000).map { entry($0) }, into: "local")
+        s.pause()
+        rig.workspace.setExpression(.condition(FilterCondition(field: .process, match: .is, value: "p")), for: "local")
+        let call = Task { await rig.call("save_logs", ["device": "local"]) }
+        call.cancel()
+        #expect(await call.value.isError)
+        #expect(!FileManager.default.fileExists(atPath: rig.exportDirectory.path))
+    }
+
     @Test func badPredicateReportsPosition() async {
         let rig = ToolRig()
         await rig.push([mac])

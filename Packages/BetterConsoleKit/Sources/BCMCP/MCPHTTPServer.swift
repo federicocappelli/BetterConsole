@@ -27,6 +27,8 @@ public final class MCPHTTPServer: Sendable {
     private struct State {
         var listener: NWListener?
         var connections: [ObjectIdentifier: NWConnection] = [:]
+        /// Requests being answered, cancelled by `stop()` so a tool call stops with the server.
+        var tasks: [UUID: Task<Void, Never>] = [:]
         var stopped = false
     }
 
@@ -76,13 +78,14 @@ public final class MCPHTTPServer: Sendable {
     /// Closes the listener and every open connection. Responses still being computed are
     /// dropped.
     public func stop() {
-        let (listener, connections) = state.withLock { s in
+        let (listener, connections, tasks) = state.withLock { s in
             s.stopped = true
-            defer { s.listener = nil; s.connections = [:] }
-            return (s.listener, Array(s.connections.values))
+            defer { s.listener = nil; s.connections = [:]; s.tasks = [:] }
+            return (s.listener, Array(s.connections.values), Array(s.tasks.values))
         }
         listener?.cancel()
         for c in connections { c.cancel() }
+        for t in tasks { t.cancel() }
     }
 
     private func accept(_ connection: NWConnection) {
@@ -115,9 +118,15 @@ public final class MCPHTTPServer: Sendable {
                 self.send(HTTPResponse(status: status), on: connection)
             case .complete(let request):
                 let respond = self.respond
-                Task {
-                    let response = await respond(request)
-                    self.send(response, on: connection)
+                let key = UUID()
+                self.state.withLock { s in
+                    guard !s.stopped else { return }
+                    s.tasks[key] = Task {
+                        let response = await respond(request)
+                        self.state.withLock { _ = $0.tasks.removeValue(forKey: key) }
+                        guard !Task.isCancelled else { return }
+                        self.send(response, on: connection)
+                    }
                 }
             }
         }

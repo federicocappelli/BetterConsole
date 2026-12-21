@@ -5,8 +5,12 @@ import BCModel
 
 /// The listener over real loopback sockets, through every on/off transition.
 @MainActor @Suite(.serialized) struct MCPServerControllerTests {
+    @MainActor final class Box { var cancelledAfterSleep: Bool?; init() {} }
+    private static let box = Box()
+
     private static let slow = MCPTool(name: "slow", description: "", inputSchema: .object([:])) { _ in
         try? await Task.sleep(for: .seconds(1))
+        box.cancelledAfterSleep = Task.isCancelled
         return .ok(.object([:]))
     }
 
@@ -134,6 +138,31 @@ import BCModel
         #expect(await inFlight.value != .status(200))
         #expect(await post(port: 47910, token: "t") == .refused)
         try await Task.sleep(for: .seconds(1))  // the tool finishes after the stop: no crash
+        #expect(Self.box.cancelledAfterSleep == true)  // and was told to stop
+    }
+
+    /// Review finding 1: a second apply while the first start is still under way.
+    @Test func concurrentAppliesWithTheSameConfigListen() async {
+        let c = controller()
+        async let a: Void = c.apply(enabled: true, port: 47912, token: "t")
+        async let b: Void = c.apply(enabled: true, port: 47912, token: "t")
+        _ = await (a, b)
+        #expect(c.status == .listening(port: 47912))
+        #expect(await post(port: 47912, token: "t") == .status(200))
+        await c.apply(enabled: false, port: 47912, token: "t")
+    }
+
+    @Test func quickOnOffOnListens() async {
+        let c = controller()
+        // Main-actor tasks start in the order they are made, each running to its first await,
+        // so the three overlap in this order: on, off, on.
+        let a = Task { await c.apply(enabled: true, port: 47913, token: "t") }
+        let b = Task { await c.apply(enabled: false, port: 47913, token: "t") }
+        let d = Task { await c.apply(enabled: true, port: 47913, token: "t") }
+        _ = await (a.value, b.value, d.value)
+        #expect(c.status == .listening(port: 47913))
+        #expect(await post(port: 47913, token: "t") == .status(200))
+        await c.apply(enabled: false, port: 47913, token: "t")
     }
 
     @Test func notReachableFromTheNetwork() async throws {

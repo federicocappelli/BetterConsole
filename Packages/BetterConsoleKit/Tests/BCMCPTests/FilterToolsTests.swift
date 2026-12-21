@@ -155,6 +155,17 @@ import BCModel
         #expect(rig.registry.session(for: "local")?.filter == nil)
     }
 
+    /// Review finding 3: a device's predicate can't link the filter it is based on.
+    @Test func setDevicePredicateLinkingOwnFilterIsError() async {
+        let rig = ToolRig()
+        await rig.push([mac])
+        let f = rig.library.add(name: "F", expression: cond("x"))
+        rig.workspace.select(f.id, for: "local")
+        let r = await rig.call("set_device_predicate", ["device": "local", "predicate": #"filter == "F""#])
+        #expect(r.isError)
+        #expect(rig.workspace.state(for: "local").isEdited == false)
+    }
+
     @Test func exportThenImportRoundTrip() async throws {
         let rig = ToolRig()
         let dir = try tempDir()

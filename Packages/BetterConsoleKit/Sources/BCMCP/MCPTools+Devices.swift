@@ -57,7 +57,9 @@ extension MCPTools {
             ) { [self] args in
                 let id = try args.string("device")
                 let s = try session(id)
-                let expression = try args.optionalString("predicate").map { try parse($0) } ?? s.filter
+                // A given predicate's links are resolved as the device's own filter is.
+                let expression = try args.optionalString("predicate")
+                    .map { workspace.resolve(try parse($0), forDevice: id) } ?? s.filter
                 try await waitForFilter(s)
                 guard let count = await s.countMatches(expression) else {
                     throw ToolError(message: "The count was interrupted; try again.")
@@ -75,7 +77,7 @@ extension MCPTools {
             ) { [self] args in
                 let id = try args.string("device")
                 let s = try session(id)
-                let target = try args.optionalString("path").map(Self.checkedPath) ?? defaultSaveURL(for: s)
+                let path = try args.optionalString("path").map(Self.checkedPath)
                 try await waitForFilter(s)
                 let snapshot = s.rows.snapshot()
                 guard snapshot.count > 0 else {
@@ -83,6 +85,8 @@ extension MCPTools {
                 }
                 guard let pieces = await s.mapEntries(of: snapshot, { BetterConsoleLogFormat.lines(for: $0) })
                 else { throw ToolError(message: "The rows changed while saving; try again.") }
+                try Self.checkCancelled()
+                let target = try path ?? defaultSaveURL(for: s)
                 try await Self.write(pieces, to: target)
                 return .object(["path": .string(target.path), "rows": .number(Double(snapshot.count))])
             },
@@ -140,9 +144,15 @@ extension MCPTools {
         let clock = ContinuousClock()
         let deadline = clock.now + filterWaitTimeout
         while session.isFiltering {
+            try Self.checkCancelled()
             guard clock.now < deadline else { throw ToolError(message: "Still filtering, try again.") }
             try? await Task.sleep(for: .milliseconds(50))
         }
+    }
+
+    /// The server was turned off while the call ran: stop before changing anything.
+    static func checkCancelled() throws {
+        if Task.isCancelled { throw ToolError(message: "Cancelled: the MCP server was turned off.") }
     }
 
     /// The default file in the export folder, numbered so an earlier save is kept.
