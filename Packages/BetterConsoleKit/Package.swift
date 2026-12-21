@@ -13,6 +13,7 @@ let package = Package(
         .library(name: "BCFilter", targets: ["BCFilter"]),
         .library(name: "BCFiles", targets: ["BCFiles"]),
         .library(name: "BCCrashReports", targets: ["BCCrashReports"]),
+        .library(name: "BCMCP", targets: ["BCMCP"]),
     ],
     targets: [
         .target(name: "BCModel"),
@@ -81,6 +82,15 @@ let package = Package(
         .testTarget(
             name: "BCCrashReportsTests",
             dependencies: ["BCCrashReports"]
+        ),
+        // The MCP server (AI clients driving the app): protocol, tools, loopback HTTP. UI-free.
+        .target(
+            name: "BCMCP",
+            dependencies: ["BCModel", "BCFilter", "BCStreaming", "BCFiles", "BCStore", "BCTransport"]
+        ),
+        .testTarget(
+            name: "BCMCPTests",
+            dependencies: ["BCMCP", "BCModel", "BCFilter", "BCStreaming", "BCFiles", "BCStore", "BCTransport"]
         ),
     ],
     swiftLanguageModes: [.v6]
