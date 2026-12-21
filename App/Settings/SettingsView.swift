@@ -14,7 +14,8 @@ enum MemorySetting {
 }
 
 struct SettingsView: View {
-    let budget: MemoryBudget
+    let environment: AppEnvironment
+    private var budget: MemoryBudget { environment.budget }
     @AppStorage(MemorySetting.key) private var maxMemoryGB = MemorySetting.defaultGB
 
     var body: some View {
@@ -34,6 +35,7 @@ struct SettingsView: View {
                     .foregroundStyle(.orange)
             }
             #endif
+            MCPSettingsSection(environment: environment)
         }
         .formStyle(.grouped)
         .frame(width: 440)

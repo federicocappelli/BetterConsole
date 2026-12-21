@@ -84,6 +84,8 @@ targets:
         product: BCFiles
       - package: BetterConsoleKit
         product: BCCrashReports
+      - package: BetterConsoleKit
+        product: BCMCP
     settings:
       base:
         PRODUCT_NAME: BetterConsole
@@ -117,6 +119,7 @@ targets:
       - path: App/Filter/Editor/BuilderDrag.swift
       - path: App/CrashReports/CrashAlertSettings.swift
       - path: App/CrashReports/CrashTableState.swift
+      - path: App/MCP/MCPSettings.swift
     dependencies:
       - package: BetterConsoleKit
         product: BCModel

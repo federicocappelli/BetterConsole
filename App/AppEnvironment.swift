@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import BCCrashReports
 import BCFilter
+import BCMCP
 import BCMobileDevice
 import BCStore
 import BCStreaming
@@ -15,6 +16,10 @@ final class AppEnvironment {
     let library: FilterLibrary
     let workspace: FilterWorkspace
     let crashReports: CrashReportsModel
+    /// The opt-in MCP server (Settings ▸ AI Integration).
+    let mcp: MCPServerController
+    /// Devices MCP tools acted on, for the main window to select.
+    let deviceSelection = DeviceSelectionRequest()
     /// SwiftUI's window opener, captured by the menu commands (always present) so AppKit code
     /// can reopen the main window after it was closed.
     var openWindow: OpenWindowAction?
@@ -29,6 +34,16 @@ final class AppEnvironment {
         self.library = library
         self.workspace = workspace
         self.crashReports = crashReports
+        let selection = deviceSelection
+        let tools = MCPTools(
+            registry: registry, library: library, workspace: workspace,
+            exportDirectory: Self.libraryDirectory().appendingPathComponent("MCP Exports", isDirectory: true),
+            fileName: { RowCopy.logFileName(deviceName: $0, date: $1) },
+            onDeviceSelected: { selection.request($0) })
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        mcp = MCPServerController {
+            MCPServer(name: "BetterConsole", version: version, instructions: Self.mcpInstructions, tools: tools.all)
+        }
         // Sessions start with their device's filter; workspace changes reach live sessions.
         connect(registry: registry, workspace: workspace)
         // An open filter editor counts its preview on the device's new session once the
@@ -42,10 +57,26 @@ final class AppEnvironment {
     func start() {
         // Watching starts at launch, so crash alerts work whichever screen is showing.
         crashReports.start()
+        applyMCPSettings()
         guard discoveryTask == nil else { return }
         let registry = self.registry
         discoveryTask = Task { await registry.run() }
     }
+
+    /// Starts, stops or restarts the MCP server to match Settings. The token is created the
+    /// first time the server is turned on.
+    func applyMCPSettings() {
+        let settings = MCPSettings()
+        let enabled = settings.isEnabled
+        let port = UInt16(settings.port)
+        let token = enabled ? settings.token : ""
+        let mcp = self.mcp
+        Task { await mcp.apply(enabled: enabled, port: port, token: token) }
+    }
+
+    static let mcpInstructions = """
+        BetterConsole is a log viewer for this Mac, its simulators and connected iPhones and iPads. The user watches it while you shape what it shows. Typical flow: list_devices; create_filter (or set_device_predicate) and apply_filter for the device; start_stream; check with count_matches; the user reproduces the problem; stop_stream; save_logs, then read the returned file to explain what happened. Changes appear in the app immediately.
+        """
 
     /// With `BETTERCONSOLE_PROBE=<file>`: records main-thread and throughput figures to the
     /// file and starts streaming this Mac as soon as it is discovered (no UI scripting, which

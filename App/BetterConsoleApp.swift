@@ -17,7 +17,8 @@ struct BetterConsoleApp: App {
                 registry: appDelegate.environment.registry,
                 library: appDelegate.environment.library,
                 workspace: appDelegate.environment.workspace,
-                crashReports: appDelegate.environment.crashReports)
+                crashReports: appDelegate.environment.crashReports,
+                deviceSelection: appDelegate.environment.deviceSelection)
         }
         .defaultSize(width: 1100, height: 700)
         .commands {
@@ -31,7 +32,7 @@ struct BetterConsoleApp: App {
         }
 
         Settings {
-            SettingsView(budget: appDelegate.environment.budget)
+            SettingsView(environment: appDelegate.environment)
         }
     }
 }
@@ -110,6 +111,7 @@ struct RootView: View {
     let library: FilterLibrary
     let workspace: FilterWorkspace
     let crashReports: CrashReportsModel
+    let deviceSelection: DeviceSelectionRequest
     @State private var selection: LogDevice.ID? = "local"
 
     var body: some View {
@@ -138,6 +140,11 @@ struct RootView: View {
         // A crash notification was clicked; `initial` covers a click that launched the app.
         .onChange(of: crashReports.revealRequest, initial: true) {
             if crashReports.pendingReveal != nil { selection = CrashReportsView.sidebarID }
+        }
+        // An MCP tool acted on a device: show it, without activating the app or raising the
+        // window (the user keeps working where they are).
+        .onChange(of: deviceSelection.deviceID, initial: true) {
+            if let id = deviceSelection.consume() { selection = id }
         }
     }
 }
