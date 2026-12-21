@@ -132,18 +132,37 @@ public final class FilterWorkspace {
     @discardableResult
     public func save(for deviceID: String) -> SaveResult {
         let s = state(for: deviceID)
-        guard let base = s.basedOn, library.filter(id: base) != nil else { return .noBaseFilter }
-        guard Self.fitsDepthCap(s.expression) else { return .tooDeep }
+        guard let base = s.basedOn else { return .noBaseFilter }
+        return write(s.expression, into: base, savingDevice: deviceID)
+    }
+
+    /// Writes `expression` into the library filter `filterID` (the MCP `update_filter` tool),
+    /// with Save's checks; devices based on it and not edited follow. `.noBaseFilter` when no
+    /// filter has that id.
+    @discardableResult
+    public func update(filterID: UUID, expression: FilterExpression?) -> SaveResult {
+        write(expression, into: filterID, savingDevice: nil)
+    }
+
+    /// Save and update: checks, writes the library filter, marks `savingDevice` (if any) as
+    /// saved, and makes every other unedited device based on the filter follow.
+    private func write(
+        _ expression: FilterExpression?, into base: UUID, savingDevice: String?
+    ) -> SaveResult {
+        guard library.filter(id: base) != nil else { return .noBaseFilter }
+        guard Self.fitsDepthCap(expression) else { return .tooDeep }
         let filters = library.filters
-        guard !FilterLinks.links(in: s.expression).contains(where: {
+        guard !FilterLinks.links(in: expression).contains(where: {
             FilterLinks.wouldLoop(linking: $0, from: base, in: filters)
         }) else { return .refusedLoop }
-        library.update(id: base, expression: s.expression)
-        var saved = s
-        saved.isEdited = false
-        states[deviceID] = saved
-        for (other, var o) in states where other != deviceID && o.basedOn == base && !o.isEdited {
-            o.expression = s.expression
+        library.update(id: base, expression: expression)
+        if let savingDevice {
+            var saved = state(for: savingDevice)
+            saved.isEdited = false
+            states[savingDevice] = saved
+        }
+        for (other, var o) in states where other != savingDevice && o.basedOn == base && !o.isEdited {
+            o.expression = expression
             states[other] = o
         }
         persist()
