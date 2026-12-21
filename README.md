@@ -89,6 +89,44 @@ also built into the app under **Help ▸ Editor Documentation**.
 - **Dropped messages are counted**, never lost silently.
 - **One memory cap you control** (default 4 GB); the oldest messages go first.
 
+## AI integration (MCP)
+
+BetterConsole can let an AI client, such as Claude Code, drive it over the
+[Model Context Protocol](https://modelcontextprotocol.io). You stay in the app; the AI shapes
+what it shows. For example:
+
+> "Filter my iPhone to MyApp's errors and start listening."
+> *(you reproduce the bug, then stop the stream)*
+> "Grab the logs and tell me what happened."
+
+The AI writes a predicate, saves and applies the filter, starts the stream and switches the
+sidebar to that device (without bringing the window forward). At the end it saves the rows
+you're looking at to a `.log` file and reads that file.
+
+**Turn it on:** Settings ▸ AI Integration ▸ *Allow AI clients to control BetterConsole*, then
+**Copy Connect Command** and run it in a terminal. It looks like this:
+
+```bash
+claude mcp add --transport http betterconsole http://127.0.0.1:47823/mcp --header "Authorization: Bearer <token>"
+```
+
+Any client that speaks MCP's Streamable HTTP transport works the same way: the URL above plus
+the `Authorization` header.
+
+**Tools:** `list_devices`, `start_stream`, `stop_stream`, `clear_logs`, `count_matches`,
+`save_logs`, `list_filters`, `get_filter`, `create_filter`, `update_filter`, `rename_filter`,
+`delete_filter`, `apply_filter`, `set_device_predicate`, `import_filters`, `export_filter`.
+Log text never travels through MCP: `save_logs` writes a file (by default to
+`~/Library/Application Support/BetterConsole/MCP Exports/`) and returns its path.
+
+**Safety:** off until you turn it on; listens on `127.0.0.1` only, so other machines can't
+reach it; every request needs the token, and requests from web pages (a foreign `Origin`)
+are refused. **Regenerate Token** cuts off every client that has the old one. Your AI client
+still asks you before it runs a tool, as usual.
+
+`scripts/mcp-smoke.sh` exercises the whole flow from the command line
+(`PORT=47823 TOKEN=<token> scripts/mcp-smoke.sh`).
+
 ## At a glance
 
 | | Console.app | BetterConsole |
@@ -141,7 +179,7 @@ Readable, diff‑friendly, and (apart from the `filter ==` link) ready for
 BetterConsole sends nothing anywhere. It talks only to your own devices: to iPhones and iPads
 over Wi‑Fi it connects directly on your local network, so macOS asks for Local Network access
 the first time. USB‑only use never needs it. Logs stay in memory and are gone when you quit,
-unless you save them. Saved filters live in `~/Library/Application Support/BetterConsole/`
+unless you save them. The optional MCP server (off by default) listens only on this Mac. Saved filters live in `~/Library/Application Support/BetterConsole/`
 and leave that folder only when you export them.
 
 ## Contributing
