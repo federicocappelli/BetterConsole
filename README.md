@@ -8,7 +8,8 @@
 
 BetterConsole is a macOS log viewer for developers. It streams live logs from your Mac, booted
 simulators, and iPhones and iPads over USB or Wi‑Fi, and opens log files too. It does one thing
-Console.app does, streaming logs, and does it a lot better.
+Console.app does, streaming logs, and does it a lot better. It also keeps your Mac's crash
+reports one click away, and an AI client like Claude Code can drive it for you.
 
 ![BetterConsole's main window: the device sidebar, the filter bar with bubbles, the log list and the message detail](screenshots/main_win.jpg)
 
@@ -81,6 +82,25 @@ also built into the app under **Help ▸ Editor Documentation**.
 
 ![Two saved .log files open in their own windows, each with its own filter, beside the main window](screenshots/multi_file_window.png)
 
+### 💥 Crash reports
+
+- **One row per app.** Diagnostics ▸ Crash Reports in the sidebar lists every app that has
+  crashed on this Mac, with its crash count and last crash; expand a row for its reports,
+  newest first, and select one to read it beside the list. Older reports macOS has moved to
+  `Retired` are included; analytics and other noise are not.
+- **Always current.** The folder is watched, so new reports appear and ones deleted elsewhere
+  disappear within about a second.
+- **A bell per app.** Turn it on and a new crash of that app posts a notification while
+  BetterConsole is running; clicking it opens the report, even from a cold launch.
+- **Clean up** an app's reports from the context menu; they go to the Trash, not into thin air.
+- **Open `.ips` and `.diag` files** from Finder or File ▸ Open… in their own report window.
+
+### 🤖 AI integration
+
+- **Let Claude Code (or any MCP client) drive the app**: write and apply filters, start and
+  stop streams, then hand it the logs you were looking at to analyse.
+  [More below](#ai-integration-mcp).
+
 ### ⚡️ Fast, and honest under load
 
 - **Tens of thousands of messages a second**, in an `NSTableView` built for it.
@@ -142,6 +162,8 @@ still asks you before it runs a tool, as usual.
 | `log` / Xcode predicate syntax | ✗ | ✓ |
 | Save visible logs to a file | Select all first | ⌘S |
 | Open and filter `.log` files | ✗ | ✓ |
+| Crash reports | One mixed list | Per app, with alerts |
+| AI client can drive it (MCP) | ✗ | ✓ |
 | Memory limit | No setting | One cap you set |
 
 ## A filter, written down
@@ -167,6 +189,7 @@ Readable, diff‑friendly, and (apart from the `filter ==` link) ready for
 - **Booted simulators**
 - **iPhones and iPads**, over USB or Wi‑Fi
 - **Log files**, from File ▸ Open… (⌘O), Open Recent, or Open With in Finder.
+- **Crash reports** in `~/Library/Logs/DiagnosticReports`, and `.ips` / `.diag` files you open.
 
 ## Requirements
 
@@ -179,8 +202,12 @@ Readable, diff‑friendly, and (apart from the `filter ==` link) ready for
 BetterConsole sends nothing anywhere. It talks only to your own devices: to iPhones and iPads
 over Wi‑Fi it connects directly on your local network, so macOS asks for Local Network access
 the first time. USB‑only use never needs it. Logs stay in memory and are gone when you quit,
-unless you save them. The optional MCP server (off by default) listens only on this Mac. Saved filters live in `~/Library/Application Support/BetterConsole/`
-and leave that folder only when you export them.
+unless you save them. Crash reports are read where macOS keeps them. Saved filters live in
+`~/Library/Application Support/BetterConsole/` and leave that folder only when you export them.
+
+The MCP server is off unless you turn it on, and listens only on this Mac. Once it's on, the
+AI client you connect can read the logs it saves, and those go wherever that client sends
+them (for Claude Code, to Anthropic's API).
 
 ## Contributing
 
