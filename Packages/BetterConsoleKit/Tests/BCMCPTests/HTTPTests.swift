@@ -58,6 +58,14 @@ import BCModel
         #expect(HTTPRequestParser.parse(raw("POST /mcp HTTP/1.1\nContent-Length: abc\n\n")) == .invalid(status: 400))
     }
 
+    @Test func headIsAvailableBeforeTheBody() {
+        let r = HTTPRequestParser.parseHead(raw("POST /mcp HTTP/1.1\nContent-Length: 10\nExpect: 100-continue\n\n"))
+        guard case .head(let head, let length) = r else { Issue.record("\(r)"); return }
+        #expect(head.headers["expect"] == "100-continue")
+        #expect(length == 10)
+        #expect(HTTPRequestParser.parseHead(raw("POST /mcp HTTP/1.1\n")) == .incomplete)
+    }
+
     @Test func responseSerialization() {
         let r = HTTPResponse(status: 200, headers: ["Content-Type": "application/json"], body: Data("{}".utf8))
         let text = String(decoding: r.serialized(), as: UTF8.self)
@@ -80,9 +88,9 @@ import BCModel
 
     private func request(
         _ method: String = "POST", path: String = "/mcp", auth: String? = "Bearer secret-token",
-        origin: String? = nil, body: String = #"{"jsonrpc":"2.0","id":1,"method":"ping"}"#
+        origin: String? = nil, host: String = "127.0.0.1:47823", body: String = #"{"jsonrpc":"2.0","id":1,"method":"ping"}"#
     ) -> HTTPRequest {
-        var headers = ["content-type": "application/json"]
+        var headers = ["content-type": "application/json", "host": host]
         if let auth { headers["authorization"] = auth }
         if let origin { headers["origin"] = origin }
         return HTTPRequest(method: method, path: path, headers: headers, body: Data(body.utf8))
@@ -95,6 +103,38 @@ import BCModel
     @Test func wrongTokenIs401() async {
         #expect(await handler.respond(to: request(auth: "Bearer nope")).status == 401)
         #expect(await handler.respond(to: request(auth: "secret-token")).status == 401)
+    }
+
+    @Test func bearerSchemeIsCaseInsensitive() async {
+        #expect(await handler.respond(to: request(auth: "bearer secret-token")).status == 200)
+        #expect(await handler.respond(to: request(auth: "BEARER secret-token")).status == 200)
+    }
+
+    /// DNS rebinding: a page on another name that resolves to 127.0.0.1.
+    @Test func foreignHostIs403() async {
+        #expect(await handler.respond(to: request(host: "evil.example:47823")).status == 403)
+        #expect(await handler.respond(to: request(host: "127.0.0.1:9999")).status == 403)
+    }
+
+    @Test func localHostNamesAllowed() async {
+        #expect(await handler.respond(to: request(host: "localhost:47823")).status == 200)
+        #expect(await handler.respond(to: request(host: "127.0.0.1:47823")).status == 200)
+    }
+
+    @Test func missingHostIs400() async {
+        var r = request()
+        r.headers["host"] = nil
+        #expect(await handler.respond(to: r).status == 400)
+    }
+
+    /// The gate needs only the head, so the server can refuse before reading a body.
+    @Test func gateRefusesFromHeadersAlone() {
+        let gate = MCPRequestGate(token: token, port: 47823)
+        let head = HTTPRequest(method: "POST", path: "/mcp", headers: ["host": "127.0.0.1:47823"], body: Data())
+        #expect(gate.check(head)?.status == 401)
+        var ok = head
+        ok.headers["authorization"] = "Bearer secret-token"
+        #expect(gate.check(ok) == nil)
     }
 
     @Test func foreignOriginIs403() async {

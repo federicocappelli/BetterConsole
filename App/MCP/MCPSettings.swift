@@ -7,6 +7,8 @@ struct MCPSettings {
     static let portKey = "mcpPort"
     static let tokenKey = "mcpToken"
     static let defaultPort = 47823
+    /// Unprivileged ports only.
+    static let portRange = 1024...65_535
 
     private let defaults: UserDefaults
 
@@ -23,7 +25,7 @@ struct MCPSettings {
     var port: Int {
         get {
             let stored = defaults.integer(forKey: Self.portKey)
-            return (1...65_535).contains(stored) ? stored : Self.defaultPort
+            return Self.portRange.contains(stored) ? stored : Self.defaultPort
         }
         nonmutating set { defaults.set(newValue, forKey: Self.portKey) }
     }
@@ -50,6 +52,12 @@ struct MCPSettings {
             .replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "=", with: "")
+    }
+
+    /// The port typed in Settings, or nil when it isn't a whole number in `portRange`.
+    static func validPort(from text: String) -> Int? {
+        guard let n = Int(text.trimmingCharacters(in: .whitespaces)), portRange.contains(n) else { return nil }
+        return n
     }
 
     static func claudeCommand(port: Int, token: String) -> String {

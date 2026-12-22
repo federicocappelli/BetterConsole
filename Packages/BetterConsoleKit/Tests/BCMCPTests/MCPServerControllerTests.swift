@@ -165,6 +165,28 @@ import BCModel
         await c.apply(enabled: false, port: 47913, token: "t")
     }
 
+    /// Review minor 6: a listener that dies after starting shows as failed, and applying the
+    /// settings again brings it back.
+    @Test func failureAfterStartIsShownAndRecoverable() async {
+        let c = controller()
+        await c.apply(enabled: true, port: 47914, token: "t")
+        c.currentServer?.listenerStateChanged(.failed(.posix(.ENETDOWN)))
+        #expect(await eventually { if case .failed = c.status { true } else { false } })
+        #expect(await post(port: 47914, token: "t") == .refused)
+        await c.apply(enabled: true, port: 47914, token: "t")
+        #expect(c.status == .listening(port: 47914))
+        #expect(await post(port: 47914, token: "t") == .status(200))
+        await c.apply(enabled: false, port: 47914, token: "t")
+    }
+
+    /// The listener refuses a bad token from the head alone (the gate is wired in).
+    @Test func wrongTokenRefusedByTheListener() async {
+        let c = controller()
+        await c.apply(enabled: true, port: 47915, token: "t")
+        #expect(await post(port: 47915, token: "nope") == .status(401))
+        await c.apply(enabled: false, port: 47915, token: "t")
+    }
+
     @Test func notReachableFromTheNetwork() async throws {
         let c = controller()
         await c.apply(enabled: true, port: 47911, token: "t")

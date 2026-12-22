@@ -140,8 +140,8 @@ Log text never travels through MCP: `save_logs` writes a file (by default to
 `~/Library/Application Support/BetterConsole/MCP Exports/`) and returns its path.
 
 **Safety:** off until you turn it on; listens on `127.0.0.1` only, so other machines can't
-reach it; every request needs the token, and requests from web pages (a foreign `Origin`)
-are refused. **Regenerate Token** cuts off every client that has the old one. Your AI client
+reach it; every request needs the token, and requests from web pages (a foreign `Origin` or
+`Host`) are refused. Idle connections are closed after 10 seconds, at most 32 at a time. **Regenerate Token** cuts off every client that has the old one. Your AI client
 still asks you before it runs a tool, as usual.
 
 `scripts/mcp-smoke.sh` exercises the whole flow from the command line

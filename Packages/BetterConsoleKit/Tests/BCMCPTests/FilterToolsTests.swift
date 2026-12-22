@@ -119,6 +119,14 @@ import BCModel
         #expect(rig.workspace.state(for: "local").isEdited)
     }
 
+    /// Review minor 8.
+    @Test func renameToEmptyNameIsError() async {
+        let rig = ToolRig()
+        let f = rig.library.add(name: "F", expression: cond("x"))
+        #expect(await rig.call("rename_filter", ["filter": "F", "name": "  "]) == .error("The name can't be empty."))
+        #expect(rig.library.filter(id: f.id)?.name == "F")
+    }
+
     @Test func applyFilterSelectsDeviceAndFilters() async {
         let rig = ToolRig()
         await rig.push([mac])

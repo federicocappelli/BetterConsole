@@ -9,6 +9,9 @@ struct MCPSettingsSection: View {
     @AppStorage(MCPSettings.enabledKey) private var isEnabled = false
     @AppStorage(MCPSettings.portKey) private var port = MCPSettings.defaultPort
     @State private var copied: String?
+    /// The port field's text, stored only once it is a valid port.
+    @State private var portDraft = ""
+    @State private var portProblem: String?
 
     var body: some View {
         Section("AI Integration (MCP)") {
@@ -18,10 +21,16 @@ struct MCPSettingsSection: View {
                 .foregroundStyle(.secondary)
             if isEnabled {
                 LabeledContent("Port") {
-                    TextField("Port", value: $port, format: .number.grouping(.never))
+                    TextField("Port", text: $portDraft)
                         .labelsHidden()
                         .frame(width: 80)
                         .multilineTextAlignment(.trailing)
+                        .onSubmit(commitPort)
+                }
+                if let portProblem {
+                    Text(portProblem)
+                        .font(.callout)
+                        .foregroundStyle(.orange)
                 }
                 LabeledContent("Status") { statusText }
                 HStack {
@@ -45,8 +54,22 @@ struct MCPSettingsSection: View {
                 }
             }
         }
+        .onAppear { portDraft = String(MCPSettings().port) }
         .onChange(of: isEnabled) { environment.applyMCPSettings() }
         .onChange(of: port) { environment.applyMCPSettings() }
+    }
+
+    /// Stores a valid port (restarting the server on it); otherwise explains and puts the
+    /// port in use back in the field.
+    private func commitPort() {
+        guard let valid = MCPSettings.validPort(from: portDraft) else {
+            portProblem = "Use a whole number from \(MCPSettings.portRange.lowerBound) to \(MCPSettings.portRange.upperBound)."
+            portDraft = String(MCPSettings().port)
+            return
+        }
+        portProblem = nil
+        portDraft = String(valid)
+        port = valid
     }
 
     @ViewBuilder private var statusText: some View {

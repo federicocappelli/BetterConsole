@@ -53,6 +53,19 @@ import Testing
         defaults.removePersistentDomain(forName: suiteName)
     }
 
+    /// Review minor 7: what the Settings port field accepts.
+    @Test func portValidation() {
+        #expect(MCPSettings.validPort(from: "47823") == 47823)
+        #expect(MCPSettings.validPort(from: " 50000 ") == 50000)
+        #expect(MCPSettings.validPort(from: "1024") == 1024)
+        #expect(MCPSettings.validPort(from: "65535") == 65535)
+        #expect(MCPSettings.validPort(from: "80") == nil)
+        #expect(MCPSettings.validPort(from: "0") == nil)
+        #expect(MCPSettings.validPort(from: "70000") == nil)
+        #expect(MCPSettings.validPort(from: "abc") == nil)
+        #expect(MCPSettings.validPort(from: "") == nil)
+    }
+
     @Test func enabledPersists() {
         var s = MCPSettings(defaults: defaults)
         s.isEnabled = true

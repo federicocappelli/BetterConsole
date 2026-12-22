@@ -20,6 +20,17 @@ public final class MCPServerController {
     /// Bumped by every `apply`, so a start that finishes after a newer `apply` is undone.
     @ObservationIgnored private var generation = 0
 
+    /// The listening server, for tests.
+    var currentServer: MCPHTTPServer? { running?.http }
+
+    /// A listener that died after starting: show it, and forget it so the next `apply`
+    /// starts a new one.
+    private func listenerFailed(_ http: MCPHTTPServer, message: String) {
+        guard running?.http === http else { return }
+        running = nil
+        status = .failed(message)
+    }
+
     public init(makeServer: @escaping @MainActor () -> MCPServer) {
         self.makeServer = makeServer
     }
@@ -37,7 +48,18 @@ public final class MCPServerController {
         status = .off
         guard enabled else { return }
         let handler = MCPHTTPHandler(server: makeServer(), token: token, port: port)
-        let http = MCPHTTPServer(port: port) { request in await handler.respond(to: request) }
+        let gate = handler.gate
+        let failed = FailedServer()
+        let http = MCPHTTPServer(
+            port: port, gate: { gate.check($0) },
+            respond: { request in await handler.respond(to: request) },
+            onFailure: { message in
+                Task { @MainActor [weak self] in
+                    guard let self, let server = failed.server else { return }
+                    self.listenerFailed(server, message: message)
+                }
+            })
+        failed.server = http
         starting = (http, port, token)
         do {
             try await Self.start(http, isCurrent: { [weak self] in self?.generation == mine })
@@ -70,4 +92,10 @@ public final class MCPServerController {
             }
         }
     }
+}
+
+/// Lets a server's failure callback name the server it came from.
+private final class FailedServer: @unchecked Sendable {
+    // Written once on the main actor before the server starts, read after.
+    var server: MCPHTTPServer?
 }

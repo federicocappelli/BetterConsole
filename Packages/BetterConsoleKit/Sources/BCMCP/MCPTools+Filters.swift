@@ -46,7 +46,11 @@ extension MCPTools {
                 required: ["filter", "name"]
             ) { [self] args in
                 let f = try savedFilter(args.string("filter"))
-                workspace.rename(f.id, to: try args.string("name"))
+                let name = try args.string("name")
+                guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    throw ToolError(message: "The name can't be empty.")
+                }
+                workspace.rename(f.id, to: name)
                 return filterJSON(try savedFilter(f.id.uuidString))
             },
             tool(
